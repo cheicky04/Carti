@@ -93,8 +93,7 @@ input[type=range]{flex:1;accent-color:var(--gold);height:28px}
 #opps{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:14px 10px 0;height:132px;flex:none}
 #opps.one{justify-content:center}
 .opp{position:relative;flex:0 1 112px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 8px 7px;border-radius:16px;background:var(--surf);border:1px solid var(--line);transition:box-shadow .2s,background .2s}
-.opp.top{order:2}.opp.left{order:1;margin-top:14px}.opp.right{order:3;margin-top:14px}
-#opps.one .opp.top{margin-top:0}
+.opp.p-top{order:2}.opp.p-left{order:1;margin-top:14px}.opp.p-right{order:3;margin-top:14px}
 .opp.turn{background:rgba(245,184,46,.14);border-color:rgba(245,184,46,.7);box-shadow:0 0 0 3px rgba(245,184,46,.18),0 8px 22px rgba(0,0,0,.25)}
 .oh{display:flex;align-items:center;gap:6px;max-width:100%}
 .av{width:24px;height:24px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
@@ -396,7 +395,7 @@ function act0(st,i,a){
  }
  return false;
 }
-function verif(st,i){st.ph='verif';st.vw=i;st.turn=i;st.msg=st.P[i].name+' pose sa dernière carte… Quelqu\'un voit une faute ?'}
+function verif(st,i){st.undo=null;endRound(st,i)} // fin de manche immédiate
 function call(st,j){
  const u=st.undo;if(!u||u.i===j||!st.P[j]||['play','suit','verif'].indexOf(st.ph)<0)return false;
  const cl=st.P[j],off=st.P[u.i];
@@ -551,7 +550,7 @@ function renderGame(){
  $('gT').firstChild.textContent=VAR[st.v].name;$('gS').textContent='Manche '+st.round+(G.mode==='online'?' · salle '+G.code.toUpperCase():'');
  const box=$('opps');box.textContent='';const pos=seatPos(n);box.className=n===2?'one':'';
  for(let k=1;k<n;k++){
-  const i=(me+k)%n,p=st.P[i];const d=document.createElement('div');d.className='opp '+pos[k-1]+(st.turn===i&&st.ph!=='end'?' turn':'');d.dataset.i=i;
+  const i=(me+k)%n,p=st.P[i];const d=document.createElement('div');d.className='opp p-'+pos[k-1]+(st.turn===i&&st.ph!=='end'?' turn':'');d.dataset.i=i;
   const oh=document.createElement('div');oh.className='oh';const av=document.createElement('div');av.className='av';av.style.background=AVC[i%AVC.length];av.textContent=(p.name||'?').charAt(0).toUpperCase();
   const nm=document.createElement('div');nm.className='onm';nm.textContent=p.name+(p.bot?' 🤖':'');oh.append(av,nm);
   const cc=document.createElement('div');cc.className='ocards';for(let j=0;j<Math.min(p.h.length,7);j++)cc.appendChild(backEl());
@@ -622,7 +621,7 @@ function renderGame(){
   bd.disabled=false;bd.className='btn';bd.textContent='Poser '+n+' carte'+(n>1?'s':'');$('bPass').style.display='';$('bPass').textContent='Annuler';
   $('turnL').textContent='Ajoute tes autres '+cr(G.sel[0])+' ou pose';}
  ov('suitOv',st.ph==='suit'&&st.turn===me&&!G.wait);
- if(st.ph==='end')showEnd();else ov('endOv',false);
+ if(st.ph==='end'){if(!$('endOv').classList.contains('on')&&G.endSeq!==st.seq){G.endSeq=st.seq;clearTimeout(G.et);G.et=setTimeout(()=>{if(G&&G.st&&G.st.ph==='end')showEnd()},560)}}else{ov('endOv',false);clearTimeout(G.et)}
 }
 function showEnd(){
  const st=G.st,tb=$('endTab');tb.textContent='';
@@ -649,7 +648,7 @@ function fly(fromRect,toEl,c,dur){
 }
 /* appliqué après chaque changement d'état (local, hôte ou client) */
 function stateChanged(prevTurn){
- const st=G.st,ev=st.ev,me=G.me;G.sel=null;
+ const st=G.st,me=G.me;G.sel=null;const evk=st.round+':'+st.seq,ev=G.evk===evk?null:st.ev;G.evk=evk;
  let from=null;const prevAce=G.prevAce;G.prevAce=st.ace;
  if(ev&&ev.t==='play'){from=ev.i===me?(G.from||$('hand').getBoundingClientRect()):(oppEl(ev.i)||{}).getBoundingClientRect?.call(oppEl(ev.i))}
  const bsu=$('bigSuit');
