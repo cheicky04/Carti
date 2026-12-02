@@ -146,6 +146,10 @@ input[type=range]{flex:1;accent-color:var(--gold);height:28px}
 .c4 .tpb.sH,.tpb.r{color:#c8102e}.c4 .tpb.sD{color:#1565c0}.c4 .tpb.sC{color:#167a32}
 .acts{display:flex;gap:10px;padding:2px 14px 14px;flex:none}
 #bCall{position:absolute;right:14px;bottom:calc(var(--cw)*1.45 + 110px + var(--sab));z-index:8;width:70px;height:70px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ff7a7e,var(--red) 60%,var(--redd));color:#fff;font:900 13px Figtree,sans-serif;letter-spacing:.02em;box-shadow:0 8px 22px rgba(229,72,77,.45);cursor:pointer;animation:cp 1.4s infinite}
+#bKelen{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--cw)*1.45 + 96px + var(--sab));z-index:9;height:46px;padding:0 22px;border-radius:999px;border:2px solid #fff;background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--ink);font:900 16px Figtree,sans-serif;letter-spacing:.04em;box-shadow:0 8px 22px rgba(245,184,46,.45);cursor:pointer;animation:kp 1s infinite}
+@keyframes kp{50%{box-shadow:0 0 0 8px rgba(245,184,46,.2),0 8px 22px rgba(245,184,46,.45)}}
+.kbtn{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);z-index:5;border:0;border-radius:999px;background:var(--red);color:#fff;font:800 10.5px Figtree,sans-serif;padding:5px 9px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.35);cursor:pointer}
+.kok{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);background:var(--green);color:#fff;font:800 10px Figtree,sans-serif;padding:2px 8px;border-radius:999px;white-space:nowrap}
 #bCall:active{transform:scale(.94)}
 @keyframes cp{50%{box-shadow:0 0 0 8px rgba(229,72,77,.18),0 8px 22px rgba(229,72,77,.45)}}
 .nextb{position:absolute;left:50%;transform:translateX(-50%);top:-11px;background:#fff;color:var(--ink);font:800 10px Figtree,sans-serif;padding:2px 8px;border-radius:999px;white-space:nowrap;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.35);animation:nb 1.1s infinite}
@@ -297,6 +301,7 @@ table.res tr.w td{color:#7fe3a5}table.res tr.l td{color:#ff9aa0}
   <div id="hand"></div>
   <div id="topPick"></div>
   <button id="bCall" style="display:none">FAUTE !</button>
+  <button id="bKelen" style="display:none">KELEN !</button>
   <div class="acts"><button class="btn alt" id="bDraw">Piocher</button><button class="btn red" id="bPass" style="display:none">Passer</button></div>
  </div>
 
@@ -355,11 +360,13 @@ function drawOne(st,i,noMix){
 function act(st,i,a){
  if(!a||st.ph==='end')return false;
  if(a.t==='call')return call(st,i);
+ if(a.t==='kelen'||a.t==='nokelen'){const r=kelen(st,i,a);if(r)st.seq++;return r}
  if(a.t==='ok'){if(st.ph!=='verif')return false;const w=st.vw;st.undo=null;endRound(st,w);st.ev={t:'end',i:w};st.seq++;return true}
  if(st.ph==='verif'||i!==st.turn)return false;
  const prevU=st.undo;if(a.t!=='suit')st.undo=null; // une nouvelle action ferme la fenêtre de faute
  const r0=act0(st,i,a);
  if(!r0){st.undo=prevU;return false}
+ st.P.forEach(p=>{if(p.h.length!==1)p.kelen=false});
  if(r0&&st.ph!=='end'&&++st.tc>400){let w=0;st.P.forEach((q,k)=>{if(handPts(q.h)<handPts(st.P[w].h))w=k});endRound(st,w);st.P[w].pts=handPts(st.P[w].h);st.msg='Partie bloquée : '+st.P[w].name+' a le moins de points et gagne.'}
  return r0;
 }
@@ -411,6 +418,13 @@ function act0(st,i,a){
  return false;
 }
 function verif(st,i){st.ph='verif';st.vw=i;st.turn=i;st.msg=st.P[i].name+' pose sa dernière carte… 3 secondes pour crier FAUTE !'}
+/* « Kelen ! » : il ne te reste qu'une carte, tu dois l'annoncer */
+function kelen(st,i,a){
+ if(['play','suit'].indexOf(st.ph)<0||!st.P[i])return false;
+ if(a.t==='kelen'){const p=st.P[i];if(p.h.length!==1||p.kelen)return false;p.kelen=true;st.ev={t:'kelen',i};st.msg=p.name+' : « Kelen ! » (plus qu\'une carte)';return true}
+ const k=a.k|0,p=st.P[k];if(!p||k===i||p.h.length!==1||p.kelen)return false;
+ const got=drawOne(st,k);st.ev={t:'nokelen',by:i,i:k,n:got?1:0};st.msg=st.P[i].name+' a vu que '+p.name+' n\'a pas dit « Kelen » : '+p.name+' pioche 1 carte.';return true;
+}
 function call(st,j){
  const u=st.undo;if(!u||u.i===j||!st.P[j]||['play','suit','verif'].indexOf(st.ph)<0)return false;
  const cl=st.P[j],off=st.P[u.i];
@@ -570,7 +584,10 @@ function renderGame(){
   const nm=document.createElement('div');nm.className='onm';nm.textContent=p.name+(p.bot?' 🤖':'');oh.append(av,nm);
   const cc=document.createElement('div');cc.className='ocards';for(let j=0;j<Math.min(p.h.length,7);j++)cc.appendChild(backEl());
   const ct=document.createElement('div');ct.className='ocnt';ct.textContent=p.h.length+' carte'+(p.h.length>1?'s':'')+(p.loss?' · '+p.loss+' déf.':'');
-  d.append(oh,cc,ct);box.appendChild(d);
+  d.append(oh,cc,ct);
+  if(p.h.length===1&&['play','suit'].includes(st.ph)){if(p.kelen){const kb=document.createElement('div');kb.className='kok';kb.textContent='Kelen !';d.appendChild(kb)}
+   else{const kb=document.createElement('button');kb.className='kbtn';kb.textContent='Pas dit « Kelen » !';kb.onclick=e=>{e.stopPropagation();doAct({t:'nokelen',k:i})};d.appendChild(kb)}}
+  box.appendChild(d);
  }
  const ob=$('order');ob.textContent='';
  for(let k=0;k<n;k++){const i=(me+k)%n;if(k){const ar=document.createElement('span');ar.className='arr';ar.textContent='→';ob.appendChild(ar)}
@@ -615,6 +632,7 @@ function renderGame(){
     if(sib.length){G.sel=[c];G.top=c;renderGame()}else{G.from=e.getBoundingClientRect();doAct({t:'play',c})}}}
   else e.onclick=()=>{if(st.turn!==me)toast('Attends ton tour')};
   hand.appendChild(e)});
+ const kb=$('bKelen');kb.style.display=my&&my.h.length===1&&!my.kelen&&['play','suit'].includes(st.ph)?'':'none';
  const cb=$('bCall');cb.style.display=st.undo&&st.undo.i!==me&&['play','suit','verif'].includes(st.ph)?'':'none';
  const vb=$('vbar');
  if(st.ph==='verif'){$('turnL').textContent=(st.vw===me?'Ta dernière carte… ':st.P[st.vw].name+' : dernière carte ! ')+'FAUTE ?';
@@ -675,6 +693,8 @@ function stateChanged(prevTurn){
  if(ev&&ev.t==='draw')snd('draw');
  if(ev&&ev.t==='call'&&ev.ok){snd('buzz');const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on');try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}}
  if(ev&&ev.t==='call'&&!ev.ok)snd('bad');
+ if(ev&&ev.t==='kelen'){snd('turn');toast((ev.i===me?'Tu dis':st.P[ev.i].name+' :')+' « Kelen ! »')}
+ if(ev&&ev.t==='nokelen'){snd('buzz');toast(ev.i===me?'Tu as oublié « Kelen » : +1':st.P[ev.i].name+' a oublié « Kelen » : +1');const target=ev.i===me?$('hand'):oppEl(ev.i);if(target&&ev.n)fly($('deck').getBoundingClientRect(),target.querySelector('.card,.back')||target,null)}
  if(ev&&ev.t==='faute'){snd('buzz');const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on');try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}}
  G.from=null;
  renderGame();
@@ -696,7 +716,17 @@ function doAct(a){
 function afterHost(){if(G.mode==='online'&&G.host)broadcast();scheduleBot()}
 const SPDS=[{n:'lente',k:1.6},{n:'normale',k:1},{n:'rapide',k:.55}];let SPD=SPDS[LS.get('c151_spd',0)]||SPDS[0];
 const VERIF_MS=3000;
+function scheduleKelen(){
+ const st=G.st;if(!st)return;clearTimeout(G.kt);if(!['play','suit'].includes(st.ph))return;
+ const k=st.P.findIndex(p=>p.h.length===1&&!p.kelen);if(k<0)return;const seq=st.seq,p=st.P[k];
+ let who=-1,delay=0;
+ if(p.bot&&Math.random()<.85){who=k;delay=rnd2(400,1400)}
+ else{const bots=st.P.map((q,j)=>j).filter(j=>j!==k&&st.P[j].bot);if(bots.length&&Math.random()<.6){who=bots[Math.floor(Math.random()*bots.length)];delay=rnd2(1800,3200)}}
+ if(who<0)return;
+ G.kt=setTimeout(()=>{if(!G||G.st!==st||st.seq!==seq)return;const a=who===k?{t:'kelen'}:{t:'nokelen',k};const pt=st.turn;if(act(st,who,a)){stateChanged(pt);afterHost()}},delay);
+}
 function scheduleCalls(){
+ scheduleKelen();
  const st=G.st;if(!st)return;clearTimeout(G.ct);clearTimeout(G.vt);
  if(st.ph==='verif'){const s=st.seq;G.vt=setTimeout(()=>{if(G&&G.st===st&&st.seq===s&&st.ph==='verif'){act(st,st.vw,{t:'ok'});stateChanged(st.turn);afterHost()}},VERIF_MS)}
  const u=st.undo;if(!u)return;
@@ -761,8 +791,8 @@ async function createRoom(){
  });
  nr.on('act',m=>{
   if(!G||!G.host||!G.st||m.isMe)return;const i=G.st.P.findIndex(q=>q.peer===m.peer);if(i<0)return;
-  const a=m.data&&m.data.a;if(!a||typeof a!=='object'||a.t==='ok')return;if(a.q!==G.st.seq){broadcast();return}
-  const pt=G.st.turn;if(act(G.st,i,{t:String(a.t),c:typeof a.c==='string'?a.c:undefined,s:typeof a.s==='string'?a.s:undefined,more:Array.isArray(a.more)?a.more.slice(0,3):undefined})){stateChanged(pt);afterHost()}
+  const a=m.data&&m.data.a;if(!a||typeof a!=='object'||a.t==='ok')return;if(a.t!=='kelen'&&a.t!=='nokelen'&&a.q!==G.st.seq){broadcast();return}
+  const pt=G.st.turn;if(act(G.st,i,{t:String(a.t),c:typeof a.c==='string'?a.c:undefined,s:typeof a.s==='string'?a.s:undefined,more:Array.isArray(a.more)?a.more.slice(0,3):undefined,k:typeof a.k==='number'?a.k:undefined})){stateChanged(pt);afterHost()}
   else broadcast();
  });
  G.bc=setInterval(broadcast,1600);
@@ -872,6 +902,7 @@ function orderOf(top){ // la 1re carte touchée reste dessous si elle est la seu
 function selOrder(){const o=orderOf(G.top&&G.sel.includes(G.top)?G.top:G.sel[G.sel.length-1]);if(!o)toast('Le 1er '+cr(G.sel[0])+' reste dessous');return o}
 $('bDraw').onclick=()=>{if(G&&G.sel){const o=selOrder();if(!o)return;G.sel=null;const ks=[...document.querySelectorAll('#hand .card.sel')];G.from=ks.length?ks[ks.length-1].getBoundingClientRect():null;doAct({t:'play',c:o[0],more:o.slice(1)});return}doAct({t:'draw'})};
 $('deck').onclick=()=>{if(G&&!G.sel&&!$('bDraw').disabled)doAct({t:'draw'})};
+$('bKelen').onclick=()=>{if(G&&G.st)doAct({t:'kelen'})};
 $('bCall').onclick=()=>{if(G&&G.st)doAct({t:'call'})};
 $('bPass').onclick=()=>{if(G&&G.sel){G.sel=null;renderGame();return}doAct({t:'pass'})};
 SUITS.forEach(s=>{const b=document.createElement('button');b.className='s'+s+(RED[s]?' r':'');b.textContent=SYM[s];const sm=document.createElement('small');sm.textContent=SNAME[s];b.appendChild(sm);b.onclick=()=>doAct({t:'suit',s});$('suits').appendChild(b)});
@@ -892,6 +923,7 @@ function openRules(v){
  if(V.K)R.push(['K de respect','le joueur suivant prend <b>1 carte</b> et passe son tour.']);
  if(V.J)R.push(['J de retour','après ton J, <b>tu rejoues</b> : une carte de la couleur du dernier J, un autre J, ou un 8. Sinon tu pioches 1 (et tu la poses si elle va). <b>On ne finit pas sur un J</b> : si c\'était ta dernière carte, tu pioches obligatoirement 1 carte ; si elle va avec ton J tu la poses et c\'est fini, sinon tu la gardes.']);
  R.push(['Faute !','personne ne te dit quoi jouer, et le jeu ne dit rien non plus : <b>ce sont les joueurs qui signalent</b>. Si quelqu\'un pose une mauvaise carte, appuie sur <b>FAUTE !</b> avant que le jeu continue : il reprend sa carte, <b>pioche 1</b> et <b>son tour saute</b>. Personne n\'a rien vu ? La carte reste. Sur la <b>dernière carte</b>, on a <b>3 secondes</b> pour crier FAUTE avant le tableau des points. Accuser à tort : <b>tu pioches 1</b>.']);
+ R.push(['Kelen !','quand il ne te reste <b>qu\'une carte</b>, appuie sur <b>KELEN !</b> pour l\'annoncer. Si tu oublies et qu\'un joueur le voit, il appuie sur « Pas dit Kelen » : <b>tu pioches 1 carte</b>.']);
  R.push(['Fin de manche','on compte les cartes des autres : J = 2, Q = 3, K = 4, 7, 9, 10 = leur valeur, As = 11, <b>8 = 32</b>. Le plus gros total perd, bat les cartes et redistribue ; le joueur suivant commence.']);
  const b=$('rulesBody');b.textContent='';R.forEach(([h,txt])=>{const p=document.createElement('p');p.innerHTML=(h?'<b>'+h+'</b> : ':'')+txt;b.appendChild(p)});
  ov('rulesOv',true);
