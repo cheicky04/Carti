@@ -104,6 +104,11 @@ input[type=range]{flex:1;accent-color:var(--gold);height:28px}
 .ocards .back:first-child{margin-left:0}
 .ocnt{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
 #center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;position:relative}
+#vbar{width:160px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;display:none}
+#vbar.on{display:block}
+#vbar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));transform-origin:left}
+#vbar.on i{animation:vb linear forwards;animation-duration:inherit}
+@keyframes vb{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 #turnL{font-weight:900;font-size:clamp(14px,4.4vw,17px);color:var(--gold);text-align:center;padding:0 16px;line-height:1.25;min-height:1.25em}
 .tablec{position:relative;display:flex;justify-content:center;align-items:center;margin:4px 0}
 #deck{position:absolute;left:16px;bottom:10px;z-index:3;cursor:pointer}
@@ -282,7 +287,7 @@ table.res tr.w td{color:#7fe3a5}table.res tr.l td{color:#ff9aa0}
   <div id="order"></div><div id="nextL"></div>
   <div id="opps"></div>
   <div id="center">
-   <div id="turnL"></div>
+   <div id="turnL"></div><div id="vbar"><i></i></div>
    <div class="tablec"><div id="pointer"><svg viewBox="0 0 44 58"><path d="M22 2 L42 26 L30 26 L30 56 L14 56 L14 26 L2 26 Z" fill="#f5b82e" stroke="#5a3a06" stroke-width="3" stroke-linejoin="round"/></svg></div><div id="pile"></div></div>
    <div class="inds"><div class="ind" id="suitInd"></div><div class="ind" id="aceInd"></div></div>
    <div id="msg"></div>
@@ -405,7 +410,7 @@ function act0(st,i,a){
  }
  return false;
 }
-function verif(st,i){st.undo=null;endRound(st,i)} // fin de manche immédiate
+function verif(st,i){st.ph='verif';st.vw=i;st.turn=i;st.msg=st.P[i].name+' pose sa dernière carte… 3 secondes pour crier FAUTE !'}
 function call(st,j){
  const u=st.undo;if(!u||u.i===j||!st.P[j]||['play','suit','verif'].indexOf(st.ph)<0)return false;
  const cl=st.P[j],off=st.P[u.i];
@@ -611,7 +616,10 @@ function renderGame(){
   else e.onclick=()=>{if(st.turn!==me)toast('Attends ton tour')};
   hand.appendChild(e)});
  const cb=$('bCall');cb.style.display=st.undo&&st.undo.i!==me&&['play','suit','verif'].includes(st.ph)?'':'none';
- if(st.ph==='verif')$('turnL').textContent=(st.vw===me?'Ta dernière carte… ':st.P[st.vw].name+' a posé sa dernière carte… ')+'Faute ?';
+ const vb=$('vbar');
+ if(st.ph==='verif'){$('turnL').textContent=(st.vw===me?'Ta dernière carte… ':st.P[st.vw].name+' : dernière carte ! ')+'FAUTE ?';
+  if(G.vseq!==st.seq){G.vseq=st.seq;vb.classList.remove('on');void vb.offsetWidth;vb.style.animationDuration=VERIF_MS+'ms';vb.classList.add('on')}}
+ else{vb.classList.remove('on');G.vseq=null}
  const bd=$('bDraw');bd.disabled=!(myTurn&&!st.drew);bd.className='btn '+(myTurn&&!st.drew?'':'alt');
  if(myTurn&&!st.drew&&st.ph==='play')$('turnL').textContent=st.ace?'As ! Un As, un 8, ou pioche 2':cr(topCard(st)||'7S')==='A'?'As sur la table : un As, un 8, ou pioche 1':st.jl?'J de retour : rejoue en '+SYM[st.suit]+' (ou un J, un 8), sinon pioche':'À toi de jouer !';
  if(myTurn&&st.drew)$('turnL').textContent='Tu as pioché : pose la carte piochée ou appuie sur Passer';bd.textContent=st.ace&&st.turn===me?'Piocher '+st.ace:'Piocher';
@@ -687,14 +695,15 @@ function doAct(a){
 }
 function afterHost(){if(G.mode==='online'&&G.host)broadcast();scheduleBot()}
 const SPDS=[{n:'lente',k:1.6},{n:'normale',k:1},{n:'rapide',k:.55}];let SPD=SPDS[LS.get('c151_spd',0)]||SPDS[0];
+const VERIF_MS=3000;
 function scheduleCalls(){
  const st=G.st;if(!st)return;clearTimeout(G.ct);clearTimeout(G.vt);
- if(st.ph==='verif'){const s=st.seq;G.vt=setTimeout(()=>{if(G&&G.st===st&&st.seq===s&&st.ph==='verif'){act(st,st.vw,{t:'ok'});stateChanged(st.turn);afterHost()}},5000)}
+ if(st.ph==='verif'){const s=st.seq;G.vt=setTimeout(()=>{if(G&&G.st===st&&st.seq===s&&st.ph==='verif'){act(st,st.vw,{t:'ok'});stateChanged(st.turn);afterHost()}},VERIF_MS)}
  const u=st.undo;if(!u)return;
  const bots=st.P.map((p,k)=>k).filter(k=>st.P[k].bot&&k!==u.i);if(!bots.length)return;
  if(Math.random()>(u.bad?.72:.03))return;
  const k=bots[Math.floor(Math.random()*bots.length)],id=u.id;
- G.ct=setTimeout(()=>{if(!G||G.st!==st||!st.undo||st.undo.id!==id)return;const pt=st.turn;if(act(st,k,{t:'call'})){stateChanged(pt);afterHost()}},SPD.k*rnd2(1100,2400));
+ G.ct=setTimeout(()=>{if(!G||G.st!==st||!st.undo||st.undo.id!==id)return;const pt=st.turn;if(act(st,k,{t:'call'})){stateChanged(pt);afterHost()}},st.ph==='verif'?rnd2(600,1800):SPD.k*rnd2(1100,2400));
 }
 const rnd2=(a,b)=>a+Math.random()*(b-a);
 function scheduleBot(){
@@ -882,7 +891,7 @@ function openRules(v){
  if(st_v_any(v))R.push(['Plusieurs J','tu peux poser <b>plusieurs J d\'un coup</b> sur n\'importe quelle carte, à condition que <b>le premier J</b> soit de la même couleur que la carte sur la table.']);
  if(V.K)R.push(['K de respect','le joueur suivant prend <b>1 carte</b> et passe son tour.']);
  if(V.J)R.push(['J de retour','après ton J, <b>tu rejoues</b> : une carte de la couleur du dernier J, un autre J, ou un 8. Sinon tu pioches 1 (et tu la poses si elle va). <b>On ne finit pas sur un J</b> : si c\'était ta dernière carte, tu pioches obligatoirement 1 carte ; si elle va avec ton J tu la poses et c\'est fini, sinon tu la gardes.']);
- R.push(['Faute !','personne ne te dit quoi jouer, et le jeu ne dit rien non plus : <b>ce sont les joueurs qui signalent</b>. Si quelqu\'un pose une mauvaise carte, appuie sur <b>FAUTE !</b> avant que le jeu continue : il reprend sa carte, <b>pioche 1</b> et <b>son tour saute</b>. Personne n\'a rien vu ? La carte reste. Accuser à tort : <b>tu pioches 1</b>.']);
+ R.push(['Faute !','personne ne te dit quoi jouer, et le jeu ne dit rien non plus : <b>ce sont les joueurs qui signalent</b>. Si quelqu\'un pose une mauvaise carte, appuie sur <b>FAUTE !</b> avant que le jeu continue : il reprend sa carte, <b>pioche 1</b> et <b>son tour saute</b>. Personne n\'a rien vu ? La carte reste. Sur la <b>dernière carte</b>, on a <b>3 secondes</b> pour crier FAUTE avant le tableau des points. Accuser à tort : <b>tu pioches 1</b>.']);
  R.push(['Fin de manche','on compte les cartes des autres : J = 2, Q = 3, K = 4, 7, 9, 10 = leur valeur, As = 11, <b>8 = 32</b>. Le plus gros total perd, bat les cartes et redistribue ; le joueur suivant commence.']);
  const b=$('rulesBody');b.textContent='';R.forEach(([h,txt])=>{const p=document.createElement('p');p.innerHTML=(h?'<b>'+h+'</b> : ':'')+txt;b.appendChild(p)});
  ov('rulesOv',true);
