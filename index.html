@@ -258,7 +258,7 @@ table.res tr.w td{color:#7fe3a5}table.res tr.l td{color:#ff9aa0}
  <div class="screen pad" id="join">
   <div class="ttl">Rejoindre une salle</div>
   <div class="note">Tape le code de 4 lettres envoyé par ton ami.</div>
-  <input class="txt code" id="iCode" maxlength="4" placeholder="····" autocomplete="off">
+  <input class="txt code" id="iCode" maxlength="4" placeholder="····" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text">
   <button class="btn" id="bJoinGo">Entrer</button>
   <div class="err" id="joinErr"></div>
   <button class="lnk" id="bJoinBack">Retour</button>
@@ -479,7 +479,7 @@ function botMove(st,i){
    Même interface que la « room » de Claude : join(nom, rôle) -> {emit,on,presence,peers,onPeers,leave,connected} */
 function PeerRoom(){
  const PFX='carti-ml-';
- return{join(name,role){return new Promise((res,rej)=>{
+ return{join(name,role,status){const say=t=>{try{status&&status(t)}catch(e){}};return new Promise((res,rej)=>{
   if(typeof Peer==='undefined'){rej({code:'not_granted'});return}
   const H={},PH=[];let me=null,peersArr=[],done=false,alive=true;
   const fire=(t,m)=>(H[t]||[]).forEach(f=>{try{f(m)}catch(e){}});
@@ -490,12 +490,16 @@ function PeerRoom(){
    onPeers(f){PH.push(f);setTimeout(()=>f({peers:peersArr,joined:peersArr,left:[],updated:[]}),0);return()=>{}},
    peers(){return peersArr},connected(){return alive},
    leave(){alive=false;try{peer.destroy()}catch(e){}return Promise.resolve()}},extra);
-  const timer=setTimeout(()=>{if(!done){done=true;rej({code:role==='host'?'upstream_error':'no_room'});try{peerObj.destroy()}catch(e){}}},12000);
-  let peerObj;
+  const timer=setTimeout(()=>{if(!done){done=true;rej({code:role==='host'?'upstream_error':(conn0()?'ice':'no_room')});try{peerObj.destroy()}catch(e){}}},20000);
+  let peerObj;const conn0=()=>peerObj&&peerObj.connections&&Object.keys(peerObj.connections).length>0;say('Connexion au serveur…');
   if(role==='host'){
    peerObj=new Peer(PFX+name);const conns={};
+   // si le téléphone de l'hôte passe en arrière-plan (partage du code sur WhatsApp…), on se reconnecte tout seul
+   peerObj.on('disconnected',()=>{if(alive&&!peerObj.destroyed)setTimeout(()=>{try{if(alive&&peerObj.disconnected&&!peerObj.destroyed)peerObj.reconnect()}catch(e){}},700)});
+   if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden&&alive&&peerObj.disconnected&&!peerObj.destroyed){try{peerObj.reconnect()}catch(e){}}});
+   const ri=setInterval(()=>{if(!alive){clearInterval(ri);return}if(peerObj.disconnected&&!peerObj.destroyed){try{peerObj.reconnect()}catch(e){}}},5000);
    peerObj.on('open',id=>{
-    me=mk(id,true,{});peersArr=[me];done=true;clearTimeout(timer);
+    if(done)return;me=mk(id,true,{});peersArr=[me];done=true;clearTimeout(timer);
     peerObj.on('connection',conn=>{
      conn.on('open',()=>{const p=mk(conn.peer,false,{});conns[conn.peer]={conn,p};peersArr=[...peersArr,p];
       conn.send({k:'hello',you:conn.peer,host:id,hp:me.presence});firePeers({joined:[p],left:[],updated:[]})});
@@ -514,9 +518,11 @@ function PeerRoom(){
   }else{
    peerObj=new Peer();let conn=null,host=null;
    peerObj.on('open',id=>{
-    me=mk(id,true,{});peersArr=[me];
+    me=mk(id,true,{});peersArr=[me];say('Recherche de la salle…');
     conn=peerObj.connect(PFX+name,{reliable:true});
-    conn.on('open',()=>{});
+    conn.on('open',()=>{say('Salle trouvée, connexion…')});
+    conn.on('iceStateChanged',s=>{if(s==='failed'&&!done){done=true;clearTimeout(timer);rej({code:'ice'});try{peerObj.destroy()}catch(e){}}});
+    conn.on('error',()=>{if(!done){done=true;clearTimeout(timer);rej({code:'ice'});try{peerObj.destroy()}catch(e){}}});
     conn.on('data',d=>{if(!d||typeof d!=='object')return;
      if(d.k==='hello'&&!done){done=true;clearTimeout(timer);host=mk(conn.peer,false,Object.assign({host:true},d.hp||{}));peersArr=[me,host];
       res(api(peerObj,null,{
@@ -775,7 +781,7 @@ async function createRoom(){
  $('homeErr').textContent='Connexion…';
  const room=await roomNs();if(!room){onlineUnavailable('homeErr');return}
  let code=genCode(),nr;
- for(let k=0;k<3&&!nr;k++){try{nr=await room.join('c151-'+code,'host')}catch(e){if(e&&e.code==='taken'){code=genCode();continue}$('homeErr').textContent='Impossible de créer la salle. Vérifie ta connexion Internet.';return}}
+ for(let k=0;k<3&&!nr;k++){try{nr=await room.join('c151-'+code,'host',t=>{$('homeErr').textContent=t})}catch(e){if(e&&e.code==='taken'){code=genCode();continue}$('homeErr').textContent='Impossible de créer la salle. Vérifie ta connexion Internet.';return}}
  if(!nr){$('homeErr').textContent='Impossible de créer la salle, réessaie.';return}
  $('homeErr').textContent='';NR=nr;
  G={mode:'online',host:true,code,me:0,st:null,lobby:[{peer:'me',name:NAME||'Hôte'}],v:VSEL,n:NC};
@@ -806,7 +812,8 @@ function broadcast(){
 async function joinRoom(code){
  $('joinErr').textContent='Connexion…';
  const room=await roomNs();if(!room){onlineUnavailable('joinErr');return}
- let nr;try{nr=await room.join('c151-'+code,'client')}catch(e){$('joinErr').textContent=e&&e.code==='no_room'?'Aucune salle ouverte avec ce code. Vérifie le code.':'Impossible d\'entrer. Vérifie ta connexion Internet.';return}
+ let nr;try{nr=await room.join('c151-'+code,'client',t=>{$('joinErr').textContent=t})}catch(e){const c=e&&e.code;
+  $('joinErr').textContent=c==='no_room'?'Aucune salle ouverte avec ce code. Vérifie le code, et que ton ami garde Carti ouvert à l\'écran.':c==='ice'?'La salle existe, mais vos téléphones n\'arrivent pas à se relier (réseau mobile trop fermé). Essayez tous les deux en Wi-Fi, puis réessaie.':'Impossible d\'entrer. Vérifie ta connexion Internet et réessaie.';return}
  $('joinErr').textContent='';NR=nr;
  G={mode:'online',host:false,code,me:-1,st:null,lob:null,hostPeer:null};
  nr.presence({name:NAME||'Joueur'}).catch(()=>{});
@@ -858,7 +865,7 @@ function renderLobby(){
  $('hostOpts').style.display=host?'flex':'none';
  $('bStart').style.display=host?'':'none';$('bStart').disabled=!(host&&G.lobby.length>=2);
  if(host){$('lnc').value=G.n;$('lncV').textContent=G.n;
-  $('lobMsg').textContent=G.lobby.length<2?'Envoie le code à tes amis. Ils ouvrent ce jeu et tapent « Rejoindre ».':'Prêt ! Lance quand tout le monde est là.'}
+  $('lobMsg').textContent=G.lobby.length<2?(window.CARTI_APP?'Envoie le code. Tes amis ouvrent Carti (cheicky04.github.io/Carti) et tapent « Rejoindre ». Garde Carti ouvert à l\'écran.':'Salle Claude : tes amis ouvrent ce même lien Claude. Pour jouer avec l\'appli Carti, créez la salle depuis cheicky04.github.io/Carti.'):'Prêt ! Lance quand tout le monde est là.'}
  else if(G.lob)$('lobMsg').textContent='Tu es dans la salle. Attends que l\'hôte lance la partie…';
 }
 function hostStart(){
