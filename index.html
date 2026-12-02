@@ -355,7 +355,7 @@ function drawOne(st,i,noMix){
 function act(st,i,a){
  if(!a||st.ph==='end')return false;
  if(a.t==='call')return call(st,i);
- if(a.t==='ok'){if(st.ph!=='verif')return false;const w=st.vw;st.undo=null;endRound(st,w);st.seq++;return true}
+ if(a.t==='ok'){if(st.ph!=='verif')return false;const w=st.vw;st.undo=null;endRound(st,w);st.ev={t:'end',i:w};st.seq++;return true}
  if(st.ph==='verif'||i!==st.turn)return false;
  const prevU=st.undo;if(a.t!=='suit')st.undo=null; // une nouvelle action ferme la fenêtre de faute
  const r0=act0(st,i,a);
@@ -685,7 +685,7 @@ function stateChanged(prevTurn){
  if(ev&&ev.t==='call'&&ev.n){const who=ev.ok?ev.i:ev.by;const target=who===me?$('hand'):oppEl(who);if(target){const d=$('deck').getBoundingClientRect();for(let k=0;k<Math.min(ev.n,4);k++)setTimeout(()=>fly(d,target.querySelector('.card,.back')||target,null),k*90)}}
  if(ev&&ev.t==='play'&&ev.jd){const target=ev.i===me?$('hand'):oppEl(ev.i);if(target)setTimeout(()=>fly($('deck').getBoundingClientRect(),target.querySelector('.card,.back')||target,null),350)}
  if(ev&&(ev.t==='draw'||ev.t==='faute')&&ev.n){const target=ev.i===me?$('hand'):oppEl(ev.i);if(target){const d=$('deck').getBoundingClientRect();for(let k=0;k<Math.min(ev.n,4);k++)setTimeout(()=>fly(d,target.querySelector('.card,.back')||target,null),k*90)}}
- if(st.ph==='end'&&ev&&ev.t==='play'){snd(st.win===me?'win':st.lose===me?'lose':'play')}
+ if(st.ph==='end'&&ev&&(ev.t==='play'||ev.t==='end')){snd(st.win===me?'win':st.lose===me?'lose':'play')}
  else if(st.turn===me&&prevTurn!==me&&st.ph!=='end')snd('turn');
 }
 function doAct(a){
