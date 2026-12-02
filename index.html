@@ -340,7 +340,7 @@ function deal(st){
 function canPlay(st,c){
  if(st.ph!=='play')return false;
  const ow=st.P[st.turn];if(cr(c)==='Q'&&ow&&ow.h.length===1&&ow.h[0]===c)return false; // on ne finit pas sur une Q
- if(st.drew&&c!==st.drew)return false;
+ // après la pioche, on peut poser la carte piochée OU une autre carte de sa main
  const t=topCard(st);if(!t)return true;
  if(st.ace>0||cr(t)==='A')return cr(c)==='A'||cr(c)==='8'; // sur un As : seulement un As ou un 8
  if(st.jl)return cr(c)==='J'||cs(c)===st.suit||cr(c)==='8';
@@ -371,7 +371,7 @@ function act0(st,i,a){
   if(typeof c!=='string'||new Set(cards).size!==cards.length||!cards.every(x=>p.h.includes(x)))return false;
   const t0=topCard(st),r=cr(c);
   const free=r==='8'||(r==='J'&&st.v!=='151'); // 8 partout ; J en série dans K de respect / J de retour si le 1er J va
-  const ok=canPlay(st,c)&&!(more.length&&(st.drew||(!free&&(!t0||cr(t0)!==r))||more.some(x=>cr(x)!==r)))&&!(r==='Q'&&cards.length===p.h.length);
+  const ok=canPlay(st,c)&&!(more.length&&((!free&&(!t0||cr(t0)!==r))||more.some(x=>cr(x)!==r)))&&!(r==='Q'&&cards.length===p.h.length);
   if(!ok&&st.ph!=='play')return false;
   st.undo={id:st.seq,i,bad:!ok,cards:cards.slice(),snap:{P:st.P.map(q=>q.h.slice()),deck:st.deck.slice(),pile:st.pile.slice(),suit:st.suit,ace:st.ace,jl:st.jl,drew:st.drew,turn:st.turn}};
   cards.forEach(x=>{p.h.splice(p.h.indexOf(x),1);st.pile.push(x)});
@@ -401,7 +401,7 @@ function act0(st,i,a){
   if(!st.deck.length&&st.pile.length<=1&&st.ace===0&&p.h.some(c=>canPlay(st,c)))return false; // plus rien à piocher : il faut jouer
   if(st.ace>0){let got=0;for(let k=0;k<st.ace;k++)if(drawOne(st,i))got++;st.ace=0;st.turn=nxt(st);st.msg=p.name+' n\'a ni As ni 8 : il pioche '+got+' et ne joue pas.';st.ev={t:'draw',i,n:got};st.seq++;return true}
   const c=drawOne(st,i);st.ev={t:'draw',i,n:c?1:0};
-  if(c){st.drew=c;st.msg=p.name+' a pioché : il pose la carte piochée ou il passe.';st.seq++;return true} // c'est au joueur de passer
+  if(c){st.drew=c;st.msg=p.name+' a pioché : il pose une carte ou il passe.';st.seq++;return true} // c'est au joueur de passer
   st.drew=null;st.jl=false;st.turn=nxt(st);st.msg=p.name+' ne peut plus piocher : il passe.';st.seq++;return true;
  }
  if(a.t==='pass'){
@@ -456,7 +456,7 @@ function botMove(st,i){
   s+=p.h.filter(o=>o!==c&&cs(o)===cs(c)).length*2+Math.random()*3;
   if(s>bs){bs=s;best=c}
  }
- const r=cr(best),t0=topCard(st);const free=r==='8'||(r==='J'&&st.v!=='151');let more=st.drew||(r==='8'&&p.h.length>4)||(!free&&(!t0||cr(t0)!==r))?[]:p.h.filter(o=>o!==best&&cr(o)===r);
+ const r=cr(best),t0=topCard(st);const free=r==='8'||(r==='J'&&st.v!=='151');let more=(r==='8'&&p.h.length>4)||(!free&&(!t0||cr(t0)!==r))?[]:p.h.filter(o=>o!==best&&cr(o)===r);
  if(r==='Q'&&more.length+1===p.h.length)more.pop();
  if(more.length&&Math.random()<.25)more=[];
  return{t:'play',c:best,more};
@@ -604,14 +604,14 @@ function renderGame(){
  const cards=my?sortHand(my.h):[];
  const W=hand.clientWidth-20,cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'))||62;
  const gap=cards.length>1?Math.min(4,(W-cards.length*cw)/(cards.length-1)):0;
- if(!myTurn||st.drew)G.sel=null;
+ if(!myTurn)G.sel=null;
  cards.forEach((c,j)=>{const e=cardEl(c);if(j)e.style.marginLeft=gap+'px';
   if(st.drew&&c===st.drew&&st.turn===me){e.classList.add('new')}
   if(myTurn&&G.sel){
    if(G.sel.includes(c)){e.classList.add('sel');if(c===G.top&&G.sel.length>1)e.classList.add('topc');e.onclick=()=>{if(G.sel[0]===c)return;G.sel=G.sel.filter(x=>x!==c);if(G.top===c)G.top=G.sel[G.sel.length-1];renderGame()}}
    else if(cr(c)===cr(G.sel[0])){e.classList.add('add');e.onclick=()=>{G.sel.push(c);G.top=c;renderGame()}}
   }else if(myTurn){e.classList.add('tap');e.onclick=()=>{
-    const sib=st.drew?[]:my.h.filter(o=>o!==c&&cr(o)===cr(c));
+    const sib=my.h.filter(o=>o!==c&&cr(o)===cr(c));
     if(sib.length){G.sel=[c];G.top=c;renderGame()}else{G.from=e.getBoundingClientRect();doAct({t:'play',c})}}}
   else e.onclick=()=>{if(st.turn!==me)toast('Attends ton tour')};
   hand.appendChild(e)});
@@ -622,7 +622,7 @@ function renderGame(){
  else{vb.classList.remove('on');G.vseq=null}
  const bd=$('bDraw');bd.disabled=!(myTurn&&!st.drew);bd.className='btn '+(myTurn&&!st.drew?'':'alt');
  if(myTurn&&!st.drew&&st.ph==='play')$('turnL').textContent=st.ace?'As ! Un As, un 8, ou pioche 2':cr(topCard(st)||'7S')==='A'?'As sur la table : un As, un 8, ou pioche 1':st.jl?'J de retour : rejoue en '+SYM[st.suit]+' (ou un J, un 8), sinon pioche':'À toi de jouer !';
- if(myTurn&&st.drew)$('turnL').textContent='Tu as pioché : pose la carte piochée ou appuie sur Passer';bd.textContent=st.ace&&st.turn===me?'Piocher '+st.ace:'Piocher';
+ if(myTurn&&st.drew)$('turnL').textContent='Tu as pioché : pose une carte ou appuie sur Passer';bd.textContent=st.ace&&st.turn===me?'Piocher '+st.ace:'Piocher';
  $('bPass').style.display=myTurn&&st.drew?'':'none';$('bPass').textContent='Passer';
  const tp=$('topPick');tp.textContent='';tp.style.display='none';
  if(myTurn&&G.sel&&G.sel.length>1){tp.style.display='flex';
@@ -883,7 +883,7 @@ function openRules(v){
  const V=VAR[v]||VAR['151'];$('rulesT').textContent='Règles : '+V.name;
  const R=[
   ['','On joue avec <b>32 cartes</b> (7, 8, 9, 10, J, Q, K, As), de 2 à 4 joueurs. Le but : <b>se débarrasser de toutes ses cartes</b>.'],
-  ['','On pose une carte de <b>même couleur</b> ou de <b>même valeur</b> que celle du dessus. Tu peux toujours <b>piocher 1</b> au lieu de poser, même si tu as la bonne carte. Ensuite, c\'est toi qui choisis : poser la carte piochée si elle va, ou appuyer sur <b>Passer</b>.'],
+  ['','On pose une carte de <b>même couleur</b> ou de <b>même valeur</b> que celle du dessus. Tu peux toujours <b>piocher 1</b> au lieu de poser, même si tu as la bonne carte. Ensuite, c\'est toi qui choisis : poser une carte qui va (la piochée ou une autre de ta main), ou appuyer sur <b>Passer</b>.'],
   ['Plusieurs cartes d\'un coup','seulement si la carte sur la table a <b>la même valeur</b> (un 10 sur la table : tu poses tes trois 10, ou un seul). Sauf le 8 : voir plus bas. La dernière posée donne la couleur.'],
   ['As','sur un As, on ne pose <b>qu\'un As ou un 8</b>. Le joueur juste après, s\'il n\'en a pas, <b>pioche 2</b> et ne joue pas (toujours 2). Les suivants, tant que l\'As reste, piochent <b>1</b> et peuvent la poser si c\'est un As ou un 8.'],
   ['8','il a tous les droits : il va sur n\'importe quelle carte, même un As, et tu peux en poser <b>2, 3 ou 4 d\'un coup</b>, quelle que soit la carte sur la table. Tu choisis ensuite la couleur que le suivant doit poser.'],
