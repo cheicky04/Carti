@@ -169,6 +169,13 @@ input[type=range]{flex:1;accent-color:var(--gold);height:28px}
 .suits button{border:0;border-radius:16px;background:var(--card);font-size:40px;padding:10px 0;cursor:pointer;color:#141414;box-shadow:0 4px 0 #c9bea4}
 .suits button.r{color:#c8102e}
 .suits button small{display:block;font:800 12px Figtree,sans-serif;color:#555}
+#suitOv{background:linear-gradient(180deg,rgba(2,10,6,.55),rgba(2,10,6,.15) 60%,transparent 75%);backdrop-filter:none;-webkit-backdrop-filter:none;align-items:flex-start;pointer-events:none}
+#suitOv .box{pointer-events:auto;margin:calc(64px + var(--sat)) 12px 0;border-radius:20px;border-bottom:1px solid var(--line);padding:14px;gap:10px;max-width:420px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+#suitOv .box::before{display:none}
+#suitOv h2{font-size:17px}
+#suitOv .suits{grid-template-columns:repeat(4,1fr);gap:8px}
+#suitOv .suits button{font-size:34px;padding:8px 0;border-radius:14px}
+#suitOv .note{font-size:12px}
 table.res{width:100%;border-collapse:collapse;font-size:13.5px}
 table.res td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
 table.res td:first-child{font-weight:800}
@@ -292,7 +299,7 @@ table.res tr.w td{color:#7fe3a5}table.res tr.l td{color:#ff9aa0}
   <button class="mi" id="bRules2" data-close><i>📖</i>Les règles</button>
   <button class="mi danger" id="bQuit" data-close><i>✕</i>Quitter la partie</button>
  </div><button class="btn alt" id="bMenuOk" data-close>Fermer</button></div></div>
- <div class="ov" id="suitOv"><div class="box"><h2>Ton 8 : quelle couleur ?</h2><div class="suits" id="suits"></div></div></div>
+ <div class="ov" id="suitOv"><div class="box"><h2>Ton 8 : quelle couleur demandes-tu ?</h2><div class="suits" id="suits"></div><div class="note">Regarde tes cartes en bas avant de choisir.</div></div></div>
  <div class="ov" id="endOv"><div class="box"><h2 id="endT">Fin de la manche</h2><table class="res" id="endTab"></table><div class="note" id="endN"></div><button class="btn" id="bNext">Manche suivante</button><button class="lnk" id="bEndQuit">Quitter</button></div></div>
  <div class="ov" id="rulesOv"><div class="box"><h2 id="rulesT">Les règles</h2><div class="rules" id="rulesBody"></div><button class="btn" id="bRulesOk">Compris</button></div></div>
  <div id="bigSuit"><b></b><span></span></div><div id="toast"></div><div id="flash"></div>
