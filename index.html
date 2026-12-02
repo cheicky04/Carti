@@ -328,8 +328,7 @@ function act0(st,i,a){
   if(!p.h.length&&r==='J'&&VAR[st.v].J){ // on ne finit pas sur un J : pioche obligatoire
    const d=drawOne(st,i);if(!d){verif(st,i);st.seq++;return true}
    st.ev.jd=1;st.jl=true;st.drew=d;
-   if(canPlay(st,d))st.msg=p.name+' finit sur un J : il pioche obligatoirement… et la carte va ! Il peut la poser pour finir.';
-   else{st.drew=null;st.jl=false;st.turn=nxt(st);st.msg=p.name+' finit sur un J : il pioche obligatoirement, la carte ne va pas, il la garde.'}
+   st.msg=p.name+' finit sur un J : il pioche obligatoirement. Si la carte va, il peut la poser pour finir, sinon il passe.';
    st.seq++;return true;
   }
   if(!p.h.length){verif(st,i);st.seq++;return true}
@@ -350,8 +349,8 @@ function act0(st,i,a){
   if(!st.deck.length&&st.pile.length<=1&&st.ace===0&&p.h.some(c=>canPlay(st,c)))return false; // plus rien à piocher : il faut jouer
   if(st.ace>0){let got=0;for(let k=0;k<st.ace;k++)if(drawOne(st,i))got++;st.ace=0;st.turn=nxt(st);st.msg=p.name+' n\'a ni As ni 8 : il pioche '+got+' et ne joue pas.';st.ev={t:'draw',i,n:got};st.seq++;return true}
   const c=drawOne(st,i);st.ev={t:'draw',i,n:c?1:0};
-  if(c){st.drew=c;if(canPlay(st,c)){st.msg=p.name+' a pioché.';st.seq++;return true}}
-  st.drew=null;st.jl=false;st.turn=nxt(st);st.msg=p.name+' pioche et passe.';st.seq++;return true;
+  if(c){st.drew=c;st.msg=p.name+' a pioché : il pose la carte piochée ou il passe.';st.seq++;return true} // c'est au joueur de passer
+  st.drew=null;st.jl=false;st.turn=nxt(st);st.msg=p.name+' ne peut plus piocher : il passe.';st.seq++;return true;
  }
  if(a.t==='pass'){
   if(!st.drew)return false;
@@ -566,7 +565,7 @@ function renderGame(){
  if(st.ph==='verif')$('turnL').textContent=(st.vw===me?'Ta dernière carte… ':st.P[st.vw].name+' a posé sa dernière carte… ')+'Faute ?';
  const bd=$('bDraw');bd.disabled=!(myTurn&&!st.drew);bd.className='btn '+(myTurn&&!st.drew?'':'alt');
  if(myTurn&&!st.drew&&st.ph==='play')$('turnL').textContent=st.ace?'As ! Un As, un 8, ou pioche 2':cr(topCard(st)||'7S')==='A'?'As sur la table : un As, un 8, ou pioche 1':st.jl?'J de retour : rejoue en '+SYM[st.suit]+' (ou un J, un 8), sinon pioche':'À toi de jouer !';
- if(myTurn&&st.drew)$('turnL').textContent='Tu as pioché : pose une carte ou passe';bd.textContent=st.ace&&st.turn===me?'Piocher '+st.ace:'Piocher';
+ if(myTurn&&st.drew)$('turnL').textContent='Tu as pioché : pose la carte piochée ou appuie sur Passer';bd.textContent=st.ace&&st.turn===me?'Piocher '+st.ace:'Piocher';
  $('bPass').style.display=myTurn&&st.drew?'':'none';$('bPass').textContent='Passer';
  const tp=$('topPick');tp.textContent='';tp.style.display='none';
  if(myTurn&&G.sel&&G.sel.length>1){tp.style.display='flex';
@@ -826,7 +825,7 @@ function openRules(v){
  const V=VAR[v]||VAR['151'];$('rulesT').textContent='Règles : '+V.name;
  const R=[
   ['','On joue avec <b>32 cartes</b> (7, 8, 9, 10, J, Q, K, As), de 2 à 4 joueurs. Le but : <b>se débarrasser de toutes ses cartes</b>.'],
-  ['','On pose une carte de <b>même couleur</b> ou de <b>même valeur</b> que celle du dessus. Tu peux toujours <b>piocher 1</b> au lieu de poser : si la carte piochée va, tu peux la jouer.'],
+  ['','On pose une carte de <b>même couleur</b> ou de <b>même valeur</b> que celle du dessus. Tu peux toujours <b>piocher 1</b> au lieu de poser, même si tu as la bonne carte. Ensuite, c\'est toi qui choisis : poser la carte piochée si elle va, ou appuyer sur <b>Passer</b>.'],
   ['Plusieurs cartes d\'un coup','seulement si la carte sur la table a <b>la même valeur</b> (un 10 sur la table : tu poses tes trois 10, ou un seul). Sauf le 8 : voir plus bas. La dernière posée donne la couleur.'],
   ['As','sur un As, on ne pose <b>qu\'un As ou un 8</b>. Le joueur juste après, s\'il n\'en a pas, <b>pioche 2</b> et ne joue pas (toujours 2). Les suivants, tant que l\'As reste, piochent <b>1</b> et peuvent la poser si c\'est un As ou un 8.'],
   ['8','il a tous les droits : il va sur n\'importe quelle carte, même un As, et tu peux en poser <b>2, 3 ou 4 d\'un coup</b>, quelle que soit la carte sur la table. Tu choisis ensuite la couleur que le suivant doit poser.'],
