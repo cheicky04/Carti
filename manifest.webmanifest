@@ -1,0 +1,35 @@
+{
+ "name": "Carti · Jeux de cartes du Mali",
+ "short_name": "Carti",
+ "description": "151, K de respect, J de retour : les jeux de cartes du Mali, contre l'ordinateur ou entre amis avec un code.",
+ "lang": "fr",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#0d5236",
+ "theme_color": "#0d5236",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "id": "./",
+ "categories": [
+  "games",
+  "entertainment"
+ ]
+}
