@@ -634,7 +634,8 @@ function renderGame(){
    if(G.sel.includes(c)){e.classList.add('sel');if(c===G.top&&G.sel.length>1)e.classList.add('topc');e.onclick=()=>{if(G.sel[0]===c)return;G.sel=G.sel.filter(x=>x!==c);if(G.top===c)G.top=G.sel[G.sel.length-1];renderGame()}}
    else if(cr(c)===cr(G.sel[0])){e.classList.add('add');e.onclick=()=>{G.sel.push(c);G.top=c;renderGame()}}
   }else if(myTurn){e.classList.add('tap');e.onclick=()=>{
-    const sib=my.h.filter(o=>o!==c&&cr(o)===cr(c));
+    const tp=topCard(st),r=cr(c),multiOK=r==='8'||(r==='J'&&st.v!=='151')||(tp&&cr(tp)===r); // plusieurs cartes seulement quand la règle le permet
+    const sib=multiOK?my.h.filter(o=>o!==c&&cr(o)===r):[];
     if(sib.length){G.sel=[c];G.top=c;renderGame()}else{G.from=e.getBoundingClientRect();doAct({t:'play',c})}}}
   else e.onclick=()=>{if(st.turn!==me)toast('Attends ton tour')};
   hand.appendChild(e)});
