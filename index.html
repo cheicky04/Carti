@@ -187,6 +187,12 @@ input[type=range]{flex:1;accent-color:var(--gold);height:28px}
 #suitOv .suits{grid-template-columns:repeat(4,1fr);gap:8px}
 #suitOv .suits button{font-size:34px;padding:8px 0;border-radius:14px}
 #suitOv .note{font-size:12px}
+#passOv{background:radial-gradient(120% 80% at 50% 40%,#13623f,#072d1b)!important;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:center;z-index:25}
+#passOv.on{animation:none}
+#app.pass-on #hand,#app.pass-on #topPick{visibility:hidden}
+.pass{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px;width:100%}
+.av.big{width:84px;height:84px;font-size:38px;box-shadow:0 0 0 4px rgba(255,255,255,.2),0 10px 30px rgba(0,0,0,.4)}
+.pname{font-weight:900;font-size:clamp(28px,9vw,40px);letter-spacing:-.02em;color:var(--gold);text-align:center;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 table.res{width:100%;border-collapse:collapse;font-size:13.5px}
 table.res td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
 table.res td:first-child{font-weight:800}
@@ -236,6 +242,7 @@ table.res tr.w td{color:#7fe3a5}table.res tr.l td{color:#ff9aa0}
   </div>
   <div style="height:4px"></div>
   <button class="btn" id="bSolo">Jouer contre l'ordinateur</button>
+  <button class="btn alt" id="bHot">À plusieurs sur ce téléphone</button>
   <div class="row"><button class="btn alt" id="bCreate">Créer une salle</button><button class="btn alt" id="bJoin">Rejoindre</button></div>
   <div class="links"><button class="lnk" id="bRules">Les règles</button><button class="lnk" id="bSet">Réglages</button></div>
   <div class="err" id="homeErr"></div>
@@ -252,6 +259,22 @@ table.res tr.w td{color:#7fe3a5}table.res tr.l td{color:#ff9aa0}
   </div>
   <button class="btn" id="bSoloGo">Distribuer</button>
   <button class="lnk" id="bSoloBack">Retour</button>
+ </div>
+
+ <!-- MÊME TÉLÉPHONE -->
+ <div class="screen pad" id="hot">
+  <div class="ttl" id="hotT">Sur ce téléphone</div>
+  <div class="note">Sans Internet, sans ordinateur : on se passe le téléphone à chaque tour.</div>
+  <div class="card2">
+   <div class="lbl" style="margin:0">Nombre de joueurs</div>
+   <div class="chips n3" id="hotP"><button class="chip n" data-n="2">2</button><button class="chip n" data-n="3">3</button><button class="chip n" data-n="4">4</button></div>
+   <div class="lbl" style="margin:6px 0 0">Prénoms (dans l'ordre où vous êtes assis)</div>
+   <div id="hotNames" style="display:flex;flex-direction:column;gap:8px"></div>
+   <div class="lbl" style="margin:6px 0 0">Cartes distribuées</div>
+   <div class="rng"><input type="range" id="hnc" min="1" max="8" value="5"><b id="hncV">5</b></div>
+  </div>
+  <button class="btn" id="bHotGo">Distribuer</button>
+  <button class="lnk" id="bHotBack">Retour</button>
  </div>
 
  <!-- REJOINDRE -->
@@ -305,6 +328,15 @@ table.res tr.w td{color:#7fe3a5}table.res tr.l td{color:#ff9aa0}
   <div class="acts"><button class="btn alt" id="bDraw">Piocher</button><button class="btn red" id="bPass" style="display:none">Passer</button></div>
  </div>
 
+ <div class="ov" id="passOv"><div class="pass">
+  <div class="av big" id="passAv">?</div>
+  <div class="note">Passe le téléphone à</div>
+  <div class="pname" id="passName">…</div>
+  <div class="note" id="passMsg" style="max-width:300px"></div>
+  <button class="btn alt" id="passKelen" style="display:none;height:44px;font-size:14px;max-width:320px"></button>
+  <button class="btn" id="passGo" style="max-width:320px">C'est moi : voir mes cartes</button>
+  <div class="note" style="font-size:11.5px">Les autres ne regardent pas l'écran 🙈</div>
+ </div></div>
  <div class="ov" id="menuOv"><div class="box"><h2>Réglages</h2><div class="menu">
   <button class="mi" id="bSpd"><i>⏱</i>Vitesse</button>
   <button class="mi" id="bSnd"><i>🔊</i>Son</button>
@@ -597,9 +629,9 @@ function renderGame(){
  }
  const ob=$('order');ob.textContent='';
  for(let k=0;k<n;k++){const i=(me+k)%n;if(k){const ar=document.createElement('span');ar.className='arr';ar.textContent='→';ob.appendChild(ar)}
-  const ch=document.createElement('span');ch.className='oc'+(st.turn===i&&st.ph!=='end'?' cur':'')+(st.ev&&st.ev.skip===i&&st.ph!=='end'?' skip':'');ch.textContent=i===me?'Toi':st.P[i].name;ob.appendChild(ch)}
+  const ch=document.createElement('span');ch.className='oc'+(st.turn===i&&st.ph!=='end'?' cur':'')+(st.ev&&st.ev.skip===i&&st.ph!=='end'?' skip':'');ch.textContent=i===me&&!G.hot?'Toi':st.P[i].name;ob.appendChild(ch)}
  const ar=document.createElement('span');ar.className='arr';ar.textContent='↻';ob.appendChild(ar);
- if(st.ph==='play'||st.ph==='suit'){let nx=(st.turn+1)%n;const nxt2=st.jl||st.drew||st.ph==='suit'?null:nx;$('nextL').textContent=st.ph==='suit'?'':st.jl?st.P[st.turn].name+' rejoue (J de retour)':'Ensuite : '+(nx===me?'toi':st.P[nx].name)+' (sauf si une Q '+(VAR[st.v].K?'ou un K ':'')+'est posée)'}else $('nextL').textContent='';
+ if(st.ph==='play'||st.ph==='suit'){let nx=(st.turn+1)%n;const nxt2=st.jl||st.drew||st.ph==='suit'?null:nx;$('nextL').textContent=st.ph==='suit'?'':st.jl?st.P[st.turn].name+' rejoue (J de retour)':'Ensuite : '+(nx===me&&!G.hot?'toi':st.P[nx].name)+' (sauf si une Q '+(VAR[st.v].K?'ou un K ':'')+'est posée)'}else $('nextL').textContent='';
  const posOf=i=>i===me?'bottom':pos[((i-me+n)%n)-1];
  const ANG={top:0,right:90,bottom:180,left:270};
  const pt=$('pointer');if(st.ph!=='end'){pt.style.display='';const tgt=posOf(st.turn);G.ang=G.ang==null?ANG[tgt]:G.ang;let d=((ANG[tgt]-G.ang)%360+540)%360-180;G.ang+=d;pt.style.transform='rotate('+G.ang+'deg)'}else pt.style.display='none';
@@ -620,7 +652,7 @@ function renderGame(){
  $('aceInd').textContent=st.ace?'As ! Un As, un 8, ou pioche 2':(t&&cr(t)==='A'&&st.ph==='play'?'As sur la table : seulement un As ou un 8':'');
  $('msg').textContent=st.msg||'';
  const my=st.P[me];
- $('turnL').textContent=st.ph==='end'?'':st.turn===me?(st.ph==='suit'?'Choisis une couleur':'À toi de jouer !'):'Au tour de '+st.P[st.turn].name;
+ $('turnL').textContent=st.ph==='end'?'':st.turn===me?(st.ph==='suit'?'Choisis une couleur':G.hot?'À '+st.P[me].name+' de jouer !':'À toi de jouer !'):'Au tour de '+st.P[st.turn].name;
  $('myInfo').textContent=(my?my.name:'')+(my&&my.loss?' · perdu '+my.loss+'×':'');if(G.nb&&(st.ph==='play'||st.ph==='suit'))$('myInfo').appendChild(G.nb);G.nb=null;
  const hand=$('hand');hand.textContent='';
  const myTurn=st.turn===me&&st.ph==='play'&&!G.wait;
@@ -640,13 +672,13 @@ function renderGame(){
   else e.onclick=()=>{if(st.turn!==me)toast('Attends ton tour')};
   hand.appendChild(e)});
  const kb=$('bKelen');kb.style.display=my&&my.h.length===1&&!my.kelen&&['play','suit'].includes(st.ph)?'':'none';
- const cb=$('bCall');cb.style.display=st.undo&&st.undo.i!==me&&['play','suit','verif'].includes(st.ph)?'':'none';
+ const cb=$('bCall');cb.style.display=st.undo&&(st.undo.i!==me||(G.hot&&st.ph==='verif'))&&['play','suit','verif'].includes(st.ph)?'':'none';
  const vb=$('vbar');
  if(st.ph==='verif'){$('turnL').textContent=(st.vw===me?'Ta dernière carte… ':st.P[st.vw].name+' : dernière carte ! ')+'FAUTE ?';
   if(G.vseq!==st.seq){G.vseq=st.seq;vb.classList.remove('on');void vb.offsetWidth;vb.style.animationDuration=VERIF_MS+'ms';vb.classList.add('on')}}
  else{vb.classList.remove('on');G.vseq=null}
  const bd=$('bDraw');bd.disabled=!(myTurn&&!st.drew);bd.className='btn '+(myTurn&&!st.drew?'':'alt');
- if(myTurn&&!st.drew&&st.ph==='play')$('turnL').textContent=st.ace?'As ! Un As, un 8, ou pioche 2':cr(topCard(st)||'7S')==='A'?'As sur la table : un As, un 8, ou pioche 1':st.jl?'J de retour : rejoue en '+SYM[st.suit]+' (ou un J, un 8), sinon pioche':'À toi de jouer !';
+ if(myTurn&&!st.drew&&st.ph==='play')$('turnL').textContent=st.ace?'As ! Un As, un 8, ou pioche 2':cr(topCard(st)||'7S')==='A'?'As sur la table : un As, un 8, ou pioche 1':st.jl?'J de retour : rejoue en '+SYM[st.suit]+' (ou un J, un 8), sinon pioche':G.hot?'À '+st.P[me].name+' de jouer !':'À toi de jouer !';
  if(myTurn&&st.drew)$('turnL').textContent='Tu as pioché : pose une carte ou appuie sur Passer';bd.textContent=st.ace&&st.turn===me?'Piocher '+st.ace:'Piocher';
  $('bPass').style.display=myTurn&&st.drew?'':'none';$('bPass').textContent='Passer';
  const tp=$('topPick');tp.textContent='';tp.style.display='none';
@@ -670,12 +702,12 @@ function showEnd(){
  const st=G.st,tb=$('endTab');tb.textContent='';
  st.P.map((p,i)=>({p,i})).sort((a,b)=>a.p.pts-b.p.pts).forEach(({p,i})=>{
   const tr=document.createElement('tr');tr.className=i===st.win?'w':i===st.lose?'l':'';
-  const a=document.createElement('td');a.textContent=(i===G.me?'Toi':p.name)+(i===st.win?' · gagne':i===st.lose?' · perd':'');
+  const a=document.createElement('td');a.textContent=(i===G.me&&!G.hot?'Toi':p.name)+(i===st.win?' · gagne':i===st.lose?' · perd':'');
   const b=document.createElement('td');b.textContent=p.h.length?p.h.map(c=>cr(c)+SYM[cs(c)]).join(' '):'—';b.style.fontSize='12px';b.style.opacity='.8';
   const c=document.createElement('td');c.textContent=p.pts+' pts';tr.append(a,b,c);tb.appendChild(tr)});
- $('endT').textContent=st.win===G.me?'Tu as gagné !':st.P[st.win].name+' gagne !';
+ $('endT').textContent=st.win===G.me&&!G.hot?'Tu as gagné !':st.P[st.win].name+' gagne !';
  const L=st.P[st.lose];
- $('endN').textContent=(st.lose===G.me?'Tu as':L.name+' a')+' le plus de points : '+(st.lose===G.me?'tu bats':'il bat')+' les cartes. Le joueur suivant commence.';
+ $('endN').textContent=(st.lose===G.me&&!G.hot?'Tu as':L.name+' a')+' le plus de points : '+(st.lose===G.me&&!G.hot?'tu bats':'il bat')+' les cartes. Le joueur suivant commence.';
  const can=G.mode==='local'||G.host;$('bNext').style.display=can?'':'none';
  if(!can)$('endN').textContent+=' En attente de l\'hôte…';
  ov('endOv',true);
@@ -714,6 +746,7 @@ function stateChanged(prevTurn){
  if(ev&&(ev.t==='draw'||ev.t==='faute')&&ev.n){const target=ev.i===me?$('hand'):oppEl(ev.i);if(target){const d=$('deck').getBoundingClientRect();for(let k=0;k<Math.min(ev.n,4);k++)setTimeout(()=>fly(d,target.querySelector('.card,.back')||target,null),k*90)}}
  if(st.ph==='end'&&ev&&(ev.t==='play'||ev.t==='end')){snd(st.win===me?'win':st.lose===me?'lose':'play')}
  else if(st.turn===me&&prevTurn!==me&&st.ph!=='end')snd('turn');
+ if(G.hot)hotTurn();
 }
 function doAct(a){
  auInit();
@@ -753,6 +786,36 @@ function scheduleBot(){
   if(!act(st,i,a)){if(!act(st,i,{t:'draw'}))act(st,i,{t:'pass'})}
   stateChanged(pt);afterHost()},SPD.k*(st.drew?900:(st.ph==='suit'?1000:1300+Math.random()*600)));
 }
+
+/* ===== À PLUSIEURS SUR LE MÊME TÉLÉPHONE ===== */
+let HP=LS.get('c151_hp',2),HN=LS.get('c151_hn',['','','','']);
+function renderHot(){
+ document.querySelectorAll('#hotP .chip').forEach(b=>b.classList.toggle('on',+b.dataset.n===HP));
+ const box=$('hotNames');box.textContent='';
+ for(let k=0;k<HP;k++){const i=document.createElement('input');i.className='txt';i.maxLength=16;i.placeholder='Joueur '+(k+1);i.value=HN[k]||(k===0?NAME:'');i.oninput=()=>{HN[k]=clean(i.value);LS.set('c151_hn',HN)};box.appendChild(i)}
+ $('hnc').value=NC;$('hncV').textContent=NC;
+}
+function startHot(){
+ const players=[];for(let k=0;k<HP;k++)players.push({name:clean(HN[k]||(k===0?NAME:''))||'Joueur '+(k+1)});
+ G={mode:'local',hot:true,host:false,me:0,st:newMatch(players,VSEL,NC)};G.me=G.st.turn;
+ show('game');ov('endOv',false);stateChanged(-1);showPass();
+}
+function hotTurn(){
+ const st=G.st;if(!['play','suit'].includes(st.ph))return;
+ if(st.turn!==G.me){G.prevP=G.me;G.me=st.turn;renderGame();showPass()}
+}
+function showPass(){
+ const st=G.st,p=st.P[G.me];$('passAv').textContent=p.name.charAt(0).toUpperCase();$('passAv').style.background=AVC[G.me%AVC.length];
+ $('passName').textContent=p.name;$('passMsg').textContent=st.msg||'';
+ const pv=G.prevP!=null?st.P[G.prevP]:null,kb=$('passKelen');
+ if(pv&&pv.h.length===1&&!pv.kelen&&G.prevP!==G.me){kb.style.display='';kb.textContent=pv.name+' : dis « KELEN ! » avant de passer';kb.onclick=()=>{const i=G.prevP;if(act(st,i,{t:'kelen'})){kb.style.display='none';snd('turn');toast(st.P[i].name+' : « Kelen ! »')}}}else kb.style.display='none';
+ ov('passOv',true);$('app').classList.add('pass-on');
+}
+$('passGo').onclick=()=>{auInit();ov('passOv',false);$('app').classList.remove('pass-on');renderGame()};
+document.querySelectorAll('#hotP .chip').forEach(b=>b.onclick=()=>{HP=+b.dataset.n;LS.set('c151_hp',HP);renderHot()});
+$('hnc').oninput=e=>{NC=+e.target.value;$('hncV').textContent=NC;LS.set('c151_nc',NC)};
+$('bHot').onclick=()=>{auInit();$('hotT').textContent=VAR[VSEL].name+' · sur ce téléphone';renderHot();show('hot')};
+$('bHotGo').onclick=startHot;$('bHotBack').onclick=()=>show('home');
 
 /* ===== PARTIE LOCALE ===== */
 const BOTN=['Awa','Moussa','Fatou','Bakary','Oumou','Issa','Kadi','Sekou'];
@@ -911,11 +974,11 @@ function selOrder(){const o=orderOf(G.top&&G.sel.includes(G.top)?G.top:G.sel[G.s
 $('bDraw').onclick=()=>{if(G&&G.sel){const o=selOrder();if(!o)return;G.sel=null;const ks=[...document.querySelectorAll('#hand .card.sel')];G.from=ks.length?ks[ks.length-1].getBoundingClientRect():null;doAct({t:'play',c:o[0],more:o.slice(1)});return}doAct({t:'draw'})};
 $('deck').onclick=()=>{if(G&&!G.sel&&!$('bDraw').disabled)doAct({t:'draw'})};
 $('bKelen').onclick=()=>{if(G&&G.st)doAct({t:'kelen'})};
-$('bCall').onclick=()=>{if(G&&G.st)doAct({t:'call'})};
+$('bCall').onclick=()=>{if(!G||!G.st)return;const st=G.st;if(G.hot&&st.undo&&st.undo.i===G.me){const pt=st.turn;if(act(st,(G.me+1)%st.P.length,{t:'call'})){stateChanged(pt);afterHost()}return}doAct({t:'call'})};
 $('bPass').onclick=()=>{if(G&&G.sel){G.sel=null;renderGame();return}doAct({t:'pass'})};
 SUITS.forEach(s=>{const b=document.createElement('button');b.className='s'+s+(RED[s]?' r':'');b.textContent=SYM[s];const sm=document.createElement('small');sm.textContent=SNAME[s];b.appendChild(sm);b.onclick=()=>doAct({t:'suit',s});$('suits').appendChild(b)});
-$('bNext').onclick=()=>{if(!G||!(G.mode==='local'||G.host))return;nextRound(G.st);ov('endOv',false);stateChanged(-1);afterHost()};
-const quit=async()=>{clearTimeout(G&&G.bt);await leaveRoom();G=null;ov('endOv',false);ov('suitOv',false);show('home')};
+$('bNext').onclick=()=>{if(!G||!(G.mode==='local'||G.host))return;nextRound(G.st);ov('endOv',false);if(G.hot)G.me=G.st.turn;stateChanged(-1);afterHost();if(G.hot)showPass()};
+const quit=async()=>{clearTimeout(G&&G.bt);await leaveRoom();G=null;ov('endOv',false);ov('suitOv',false);ov('passOv',false);$('app').classList.remove('pass-on');show('home')};
 $('bQuit').onclick=quit;$('bEndQuit').onclick=quit;
 function st_v_any(v){return v!=='151'}
 function openRules(v){
